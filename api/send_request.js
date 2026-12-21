@@ -108,7 +108,14 @@ module.exports = async (req, res) => {
   const senderId = body.sender_id ?? body.login_user_id;
   const receiverId = body.receiver_id;
 
-  const result = sendRequest({ senderId, receiverId });
+  const result = sendRequest({
+    senderId,
+    receiverId,
+    senderName: body.sender_name,
+    senderEmail: body.sender_email,
+    receiverName: body.receiver_name,
+    receiverEmail: body.receiver_email,
+  });
 
   if (!result.ok) {
     return sendJson(res, result.status, { status: 'error', message: result.error });

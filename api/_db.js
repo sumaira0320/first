@@ -486,7 +486,14 @@ function getAllRequests() {
   }));
 }
 
-function sendRequest({ senderId, receiverId }) {
+function sendRequest({
+  senderId,
+  receiverId,
+  senderName,
+  senderEmail,
+  receiverName,
+  receiverEmail,
+}) {
   const sId = Number(senderId);
   const rId = Number(receiverId);
 
@@ -502,10 +509,29 @@ function sendRequest({ senderId, receiverId }) {
 
   if (!db) {
     const store = getJsonStore();
-    const sender = store.user.find((u) => u.id === sId);
-    const receiver = store.user.find((u) => u.id === rId);
-    if (!sender || !receiver) {
-      return { ok: false, status: 404, error: 'Sender or receiver user not found.' };
+    let sender = store.user.find((u) => u.id === sId);
+    if (!sender) {
+      sender = {
+        id: sId,
+        name: String(senderName || `User #${sId}`).trim(),
+        email: String(senderEmail || `user${sId}@bgnu.edu.pk`).trim().toLowerCase(),
+        password: '123456',
+        created_at: dateTime,
+      };
+      store.user.push(sender);
+      if (store.nextUserId <= sId) store.nextUserId = sId + 1;
+    }
+    let receiver = store.user.find((u) => u.id === rId);
+    if (!receiver) {
+      receiver = {
+        id: rId,
+        name: String(receiverName || `User #${rId}`).trim(),
+        email: String(receiverEmail || `user${rId}@bgnu.edu.pk`).trim().toLowerCase(),
+        password: '123456',
+        created_at: dateTime,
+      };
+      store.user.push(receiver);
+      if (store.nextUserId <= rId) store.nextUserId = rId + 1;
     }
     const existing = store.user_request.find(
       (r) => (r.sender_id === sId && r.receiver_id === rId) || (r.sender_id === rId && r.receiver_id === sId)
@@ -535,10 +561,30 @@ function sendRequest({ senderId, receiverId }) {
     };
   }
 
-  const sender = db.prepare('SELECT id, name FROM user WHERE id = ?').get(sId);
-  const receiver = db.prepare('SELECT id, name FROM user WHERE id = ?').get(rId);
-  if (!sender || !receiver) {
-    return { ok: false, status: 404, error: 'Sender or receiver user not found.' };
+  let sender = db.prepare('SELECT id, name FROM user WHERE id = ?').get(sId);
+  if (!sender) {
+    const fallbackName = String(senderName || `User #${sId}`).trim();
+    const fallbackEmail = String(senderEmail || `user${sId}@bgnu.edu.pk`).trim().toLowerCase();
+    db.prepare(
+      'INSERT OR IGNORE INTO user (id, name, email, password, created_at) VALUES (?, ?, ?, ?, ?)'
+    ).run(sId, fallbackName, fallbackEmail, '123456', dateTime);
+    sender = db.prepare('SELECT id, name FROM user WHERE id = ?').get(sId) || {
+      id: sId,
+      name: fallbackName,
+    };
+  }
+
+  let receiver = db.prepare('SELECT id, name FROM user WHERE id = ?').get(rId);
+  if (!receiver) {
+    const fallbackName = String(receiverName || `User #${rId}`).trim();
+    const fallbackEmail = String(receiverEmail || `user${rId}@bgnu.edu.pk`).trim().toLowerCase();
+    db.prepare(
+      'INSERT OR IGNORE INTO user (id, name, email, password, created_at) VALUES (?, ?, ?, ?, ?)'
+    ).run(rId, fallbackName, fallbackEmail, '123456', dateTime);
+    receiver = db.prepare('SELECT id, name FROM user WHERE id = ?').get(rId) || {
+      id: rId,
+      name: fallbackName,
+    };
   }
 
   const existing = db
