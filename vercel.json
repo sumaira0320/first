@@ -1,0 +1,10 @@
+{
+  "version": 2,
+  "rewrites": [
+    { "source": "/api/register", "destination": "/api/index.js?__api=register" },
+    { "source": "/api/login", "destination": "/api/index.js?__api=login" },
+    { "source": "/api/all_users", "destination": "/api/index.js?__api=all_users" },
+    { "source": "/api/send_request", "destination": "/api/index.js?__api=send_request" },
+    { "source": "/api/delete_request", "destination": "/api/index.js?__api=delete_request" }
+  ]
+}
