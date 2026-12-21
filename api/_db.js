@@ -23,6 +23,13 @@ function handleCors(req, res) {
   return false;
 }
 
+function wantsHtml(req, urlObj) {
+  if (urlObj.searchParams.get('format') === 'json') return false;
+  if (urlObj.searchParams.get('format') === 'html') return true;
+  const accept = (req.headers.accept || '').toLowerCase();
+  return accept.includes('text/html');
+}
+
 function sendJson(res, statusCode, payload) {
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Access-Control-Allow-Methods', 'GET, POST, DELETE, OPTIONS');
@@ -30,6 +37,95 @@ function sendJson(res, statusCode, payload) {
   res.statusCode = statusCode;
   res.setHeader('Content-Type', 'application/json; charset=utf-8');
   res.end(JSON.stringify(payload, null, 2));
+}
+
+function sendHtml(res, statusCode, html) {
+  res.setHeader('Access-Control-Allow-Origin', '*');
+  res.statusCode = statusCode;
+  res.setHeader('Content-Type', 'text/html; charset=utf-8');
+  res.end(html);
+}
+
+function escapeHtml(str) {
+  return String(str ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;');
+}
+
+function renderPageLayout({ title, subtitle, activePath, jsonLink, bodyHtml }) {
+  const navItems = [
+    { href: '/api/all_users', label: 'All Users (120)' },
+    { href: '/api/register', label: 'Register' },
+    { href: '/api/login', label: 'Login' },
+    { href: '/api/send_request', label: 'Send Request' },
+    { href: '/api/delete_request', label: 'Delete Request' },
+  ];
+
+  const navHtml = navItems
+    .map(
+      (item) =>
+        `<a class="nav-link ${item.href === activePath ? 'active' : ''}" href="${item.href}">${item.label}</a>`
+    )
+    .join('');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>${escapeHtml(title)} — sumairaghazal.com</title>
+  <style>
+    * { box-sizing: border-box; }
+    body { margin: 0; font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif; background: #f4f6fb; color: #192344; padding: 20px 14px 48px; }
+    .wrap { max-width: 980px; margin: 0 auto; }
+    .header { background: linear-gradient(135deg, #192344, #5c4bc4); color: #fff; padding: 22px 24px; border-radius: 18px; margin-bottom: 16px; display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
+    .header h1 { margin: 0 0 4px; font-size: 22px; }
+    .header p { margin: 0; font-size: 13px; opacity: 0.88; }
+    .json-btn { background: rgba(255,255,255,0.18); color: #fff; text-decoration: none; padding: 8px 14px; border-radius: 10px; font-size: 12.5px; font-weight: 700; border: 1px solid rgba(255,255,255,0.28); }
+    .json-btn:hover { background: rgba(255,255,255,0.28); }
+    .nav { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .nav-link { text-decoration: none; padding: 9px 14px; border-radius: 10px; background: #fff; color: #192344; font-weight: 700; font-size: 13px; border: 1px solid #e2e6f0; }
+    .nav-link.active { background: #5c4bc4; color: #fff; border-color: #5c4bc4; }
+    .card { background: #fff; border-radius: 16px; padding: 20px; border: 1px solid #e4e7f2; box-shadow: 0 6px 20px rgba(25,35,68,0.05); margin-bottom: 16px; }
+    .card h2 { margin: 0 0 12px; font-size: 17px; color: #192344; }
+    .form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 12px; }
+    label { display: block; font-size: 12px; font-weight: 700; color: #475569; margin-bottom: 5px; }
+    input { width: 100%; padding: 10px 12px; border: 1px solid #cbd5e1; border-radius: 10px; font-size: 14px; }
+    button { background: #5c4bc4; color: #fff; border: none; padding: 11px 18px; border-radius: 10px; font-weight: 700; font-size: 13.5px; cursor: pointer; margin-top: 12px; }
+    button.danger { background: #dc2626; }
+    button:hover { opacity: 0.92; }
+    .msg { margin-top: 12px; padding: 12px 14px; border-radius: 10px; font-size: 13.5px; font-weight: 600; display: none; }
+    .msg.ok { display: block; background: #dcfce7; color: #166534; border: 1px solid #86efac; }
+    .msg.err { display: block; background: #fee2e2; color: #991b1b; border: 1px solid #fca5a5; }
+    .table-wrap { overflow-x: auto; }
+    table { width: 100%; border-collapse: collapse; font-size: 13.5px; }
+    th { background: #192344; color: #fff; text-align: left; padding: 11px 12px; font-weight: 700; white-space: nowrap; }
+    td { padding: 10px 12px; border-bottom: 1px solid #edf0f7; }
+    tr:nth-child(even) td { background: #fafbfe; }
+    tr:hover td { background: #eef1ff; }
+    .badge { display: inline-block; padding: 3px 9px; border-radius: 999px; font-size: 11.5px; font-weight: 700; }
+    .badge-id { background: #ede9fe; color: #5b21b6; }
+    .badge-pending { background: #fef3c7; color: #92400e; }
+    .badge-accepted { background: #dcfce7; color: #166534; }
+    .search-bar { margin-bottom: 14px; max-width: 360px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <h1>${escapeHtml(title)}</h1>
+        <p>${escapeHtml(subtitle)}</p>
+      </div>
+      <a class="json-btn" href="${jsonLink}">View Raw JSON</a>
+    </div>
+    <div class="nav">${navHtml}</div>
+    ${bodyHtml}
+  </div>
+</body>
+</html>`;
 }
 
 async function parseJsonBody(req) {
@@ -114,7 +210,6 @@ function generateSampleUsers(total = 120) {
   return users;
 }
 
-// Fallback JSON store (only if Node < 22.5)
 function getJsonStore() {
   if (jsonStore) return jsonStore;
   const p = getJsonFallbackPath();
@@ -153,7 +248,6 @@ function saveJsonStore() {
   }
 }
 
-// SQLite DB with exact 2 tables: user & user_request
 function getDb() {
   if (!DatabaseSync) return null;
   if (dbInstance) return dbInstance;
@@ -161,7 +255,6 @@ function getDb() {
   const db = new DatabaseSync(getDbPath());
   db.exec('PRAGMA foreign_keys = ON;');
 
-  // Table 1: user (id, name, email, password)
   db.exec(`
     CREATE TABLE IF NOT EXISTS user (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -172,7 +265,6 @@ function getDb() {
     );
   `);
 
-  // Table 2: user_request (id, sender_id, receiver_id, date_time, request_status)
   db.exec(`
     CREATE TABLE IF NOT EXISTS user_request (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -187,7 +279,6 @@ function getDb() {
 
   dbInstance = db;
 
-  // Auto-seed 120 users (100+ users requirement)
   const row = db.prepare('SELECT COUNT(*) AS count FROM user').get();
   if ((row?.count ?? 0) < 100) {
     const samples = generateSampleUsers(120);
@@ -374,6 +465,27 @@ function getAllUsers({ loginUserId = null, search = '' } = {}) {
   }));
 }
 
+function getAllRequests() {
+  const db = getDb();
+  if (!db) {
+    const store = getJsonStore();
+    return [...store.user_request].sort((a, b) => b.id - a.id);
+  }
+  const rows = db
+    .prepare(
+      `SELECT id, sender_id, receiver_id, date_time, request_status
+       FROM user_request ORDER BY id DESC`
+    )
+    .all();
+  return rows.map((r) => ({
+    id: Number(r.id),
+    sender_id: Number(r.sender_id),
+    receiver_id: Number(r.receiver_id),
+    date_time: r.date_time,
+    request_status: r.request_status,
+  }));
+}
+
 function sendRequest({ senderId, receiverId }) {
   const sId = Number(senderId);
   const rId = Number(receiverId);
@@ -524,11 +636,16 @@ function deleteRequest({ requestId, senderId, receiverId }) {
 
 module.exports = {
   handleCors,
+  wantsHtml,
   sendJson,
+  sendHtml,
+  escapeHtml,
+  renderPageLayout,
   parseJsonBody,
   registerUser,
   loginUser,
   getAllUsers,
+  getAllRequests,
   sendRequest,
   deleteRequest,
 };
